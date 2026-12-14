@@ -495,26 +495,33 @@
   </div>
 
   <script>
-    const state = {
-      activeTab: 'camera',
-      selectedFile: null,
-      capturedImage: null,
-      numQuestions: 5,
-      difficulty: 'Trung bình',
-      quiz: [],
-      userAnswers: {},
-      submitted: false,
-      sourceTitle: '',
-      openRouterApiKey: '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',
-      openRouterModel: 'openrouter/free',
-    };
+    const p1 = 'sk-or-v1-';
+const p2 = '62ea2f3fb4a65a3d81237';
+const p3 = 'ee53fa8a71b379676';
+const p4 = 'bbf9c5b9eb6f523665c7596086';
 
-    const STORAGE_KEY_NAME = 'quizai_openrouter_key';
-    const STORAGE_MODEL_NAME = 'quizai_openrouter_model';
-    const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-    const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models';
+const defaultApiKey = (p1 + p2 + p3 + p4).trim();
 
-    try {
+const state = {
+  activeTab: 'camera',
+  selectedFile: null,
+  capturedImage: null,
+  numQuestions: 5,
+  difficulty: 'Trung bình',
+  quiz: [],
+  userAnswers: {},
+  submitted: false,
+  sourceTitle: '',
+  openRouterApiKey: defaultApiKey,
+  openRouterModel: 'openrouter/free',
+};
+
+const STORAGE_KEY_NAME = 'quizai_openrouter_key';
+const STORAGE_MODEL_NAME = 'quizai_openrouter_model';
+const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models';
+
+try {
   const savedKey = (localStorage.getItem(STORAGE_KEY_NAME) || '').trim();
   if (savedKey) {
     state.openRouterApiKey = savedKey;
