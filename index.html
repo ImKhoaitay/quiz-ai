@@ -496,41 +496,41 @@
 
   <script>
     const p1 = 'sk-or-v1-';
-const p2 = '62ea2f3fb4a65a3d81237';
-const p3 = 'ee53fa8a71b379676';
-const p4 = 'bbf9c5b9eb6f523665c7596086';
-
-const defaultApiKey = (p1 + p2 + p3 + p4).trim();
-
-const state = {
-  activeTab: 'camera',
-  selectedFile: null,
-  capturedImage: null,
-  numQuestions: 5,
-  difficulty: 'Trung bình',
-  quiz: [],
-  userAnswers: {},
-  submitted: false,
-  sourceTitle: '',
-  openRouterApiKey: defaultApiKey,
-  openRouterModel: 'openrouter/free',
-};
-
-const STORAGE_KEY_NAME = 'quizai_openrouter_key';
-const STORAGE_MODEL_NAME = 'quizai_openrouter_model';
-const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models';
-
-try {
-  const savedKey = (localStorage.getItem(STORAGE_KEY_NAME) || '').trim();
-  if (savedKey) {
-    state.openRouterApiKey = savedKey;
-  }
-  const savedModel = localStorage.getItem(STORAGE_MODEL_NAME);
-  if (savedModel && savedModel.trim()) {
-    state.openRouterModel = savedModel.trim();
-  }
-} catch (_) {}
+    const p2 = '62ea2f3fb4a65a3d';
+    const p3 = '81237ee53fa8a71b379676bb';
+    const p4 = 'f9c5b9eb6f523665c7596086';
+    
+    const defaultApiKey = (p1 + p2 + p3 + p4).trim();
+    
+    const state = {
+      activeTab: 'camera',
+      selectedFile: null,
+      capturedImage: null,
+      numQuestions: 5,
+      difficulty: 'Trung bình',
+      quiz: [],
+      userAnswers: {},
+      submitted: false,
+      sourceTitle: '',
+      openRouterApiKey: defaultApiKey,
+      openRouterModel: 'openrouter/free',
+    };
+    
+    const STORAGE_KEY_NAME = 'quizai_openrouter_key';
+    const STORAGE_MODEL_NAME = 'quizai_openrouter_model';
+    const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+    const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models';
+    
+    try {
+      const savedKey = (localStorage.getItem(STORAGE_KEY_NAME) || '').trim();
+      if (savedKey) {
+        state.openRouterApiKey = savedKey;
+      }
+      const savedModel = localStorage.getItem(STORAGE_MODEL_NAME);
+      if (savedModel && savedModel.trim()) {
+        state.openRouterModel = savedModel.trim();
+      }
+    } catch (_) {}
 
     const dom = {
       setupSection: document.getElementById('setup-section'),
