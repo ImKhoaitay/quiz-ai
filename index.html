@@ -1114,9 +1114,7 @@
         return content
           .map((b) => (typeof b === 'string' ? b : b?.text || ''))
           .filter(Boolean)
-          .join('
-
-')
+          .join('\n\n')
           .trim();
       }
       return content;
@@ -1148,8 +1146,7 @@
       }
       const data = await res.json();
       const c = data?.choices?.[0]?.message?.content;
-      if (Array.isArray(c)) return c.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('
-').trim();
+      if (Array.isArray(c)) return c.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('\n').trim();
       return typeof c === 'string' ? c.trim() : '';
     }
 
@@ -1269,10 +1266,7 @@ Không ghi A., B., C., D. ở đầu đáp án. correctIndex là số nguyên 0.
           if (!docText || docText.length < 30) {
             throw new Error('Nội dung file quá ngắn để tạo câu hỏi.');
           }
-          blocks.push({ type: 'text', text: `${promptTail}
-
-Nội dung:
-${docText}` });
+          blocks.push({ type: 'text', text: `${promptTail}\n\nNội dung:\n${docText}` });
         } else {
           const t = dom.rawTextInput.value.trim();
           if (t.length < 30) {
@@ -1282,10 +1276,7 @@ ${docText}` });
           title = 'Văn bản đã dán';
           switchSection('loading');
           dom.loadingTitle.textContent = 'Đang tạo câu hỏi...';
-          blocks.push({ type: 'text', text: `${promptTail}
-
-Nội dung:
-${t}` });
+          blocks.push({ type: 'text', text: `${promptTail}\n\nNội dung:\n${t}` });
         }
 
         const quiz = await generateQuiz(blocks, hasImage);
