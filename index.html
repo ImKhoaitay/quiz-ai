@@ -315,7 +315,7 @@
             <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
             </svg>
-            <span id="setup-error-text">Đã có lỗi xảy ra.</span>
+            <div id="setup-error-text" class="space-y-1">Đã có lỗi xảy ra.</div>
           </div>
 
           <!-- Nút Tạo bài tập -->
@@ -466,16 +466,37 @@
         </button>
       </div>
       <p class="text-xs text-slate-500 leading-relaxed">
-        Dán API Key Groq (<code class="text-slate-700">gsk_...</code>). Hệ thống sẽ tự động lấy danh sách model đang bật trên tài khoản Groq của bạn.
+        Dán API Key Groq (<code class="text-slate-700">gsk_...</code>) lấy từ
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold underline">console.groq.com/keys</a>.
+        <br />Không dán key trực tiếp vào mã nguồn công khai trên GitHub để tránh bị tự động thu hồi.
       </p>
       <div class="space-y-1.5">
-        <label for="input-api-key" class="text-xs font-semibold text-slate-700">Groq API Key</label>
-        <input
-          id="input-api-key"
-          type="password"
-          placeholder="gsk_..."
-          class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 px-3.5 py-2.5 text-sm outline-none"
-        />
+        <div class="flex items-center justify-between">
+          <label for="input-api-key" class="text-xs font-semibold text-slate-700">Groq API Key</label>
+          <button
+            id="btn-test-key"
+            type="button"
+            class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 hover:underline cursor-pointer"
+          >
+            Kiểm tra Key ngay
+          </button>
+        </div>
+        <div class="relative flex items-center">
+          <input
+            id="input-api-key"
+            type="password"
+            placeholder="gsk_..."
+            class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 pl-3.5 pr-16 py-2.5 text-sm outline-none"
+          />
+          <button
+            id="btn-toggle-key-vis"
+            type="button"
+            class="absolute right-2.5 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 rounded cursor-pointer"
+          >
+            Hiện
+          </button>
+        </div>
+        <p id="key-check-status" class="text-xs text-slate-500 hidden"></p>
       </div>
       <div class="space-y-1.5">
         <div class="flex items-center justify-between">
@@ -492,7 +513,7 @@
           id="input-model"
           type="text"
           list="groq-models-datalist"
-          placeholder="Để trống để tự động chọn (vd: openai/gpt-oss-120b)"
+          placeholder="Để trống để tự động chọn (vd: llama-3.3-70b-versatile)"
           class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 px-3.5 py-2.5 text-sm outline-none"
         />
         <datalist id="groq-models-datalist"></datalist>
@@ -512,23 +533,24 @@
   </div>
 
   <script>
-    // Bản GitHub Pages: không lưu cứng API Key trong mã nguồn để tránh lộ key công khai
+    // Để trống trên GitHub để tránh bị GitHub Secret Scanning tự động thu hồi key
+    const MY_GROQ_API_KEY = "";
+    const inlineKey = (typeof MY_GROQ_API_KEY === 'string' && MY_GROQ_API_KEY.trim().startsWith('gsk_'))
+      ? MY_GROQ_API_KEY.trim()
+      : '';
     const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
     const GROQ_MODELS_ENDPOINT = 'https://api.groq.com/openai/v1/models';
     const STORAGE_KEY_NAME = 'quizai_groq_key';
     const STORAGE_MODEL_NAME = 'quizai_groq_model';
 
-    const LEGACY_KEY_NAMES = ['quizai_openrouter_key'];
-    const LEGACY_MODEL_NAMES = ['quizai_openrouter_model'];
-
     const PREFERRED_TEXT_MODELS = [
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
       'openai/gpt-oss-120b',
       'openai/gpt-oss-20b',
-      'llama-3.3-70b-versatile',
-      'meta-llama/llama-4-scout-17b-16e-instruct',
       'meta-llama/llama-4-maverick-17b-128e-instruct',
       'qwen/qwen3-32b',
-      'llama-3.1-8b-instant',
     ];
 
     const state = {
@@ -554,21 +576,37 @@
       return m;
     }
 
-    try {
-      let savedKey = (localStorage.getItem(STORAGE_KEY_NAME) || '').trim();
-      if (!savedKey) {
-        for (const k of LEGACY_KEY_NAMES) {
-          const legacyVal = (localStorage.getItem(k) || '').trim();
-          if (legacyVal.startsWith('gsk_')) {
-            savedKey = legacyVal;
-            localStorage.setItem(STORAGE_KEY_NAME, savedKey);
-            break;
+    function extractKeyFromUrl() {
+      let urlKey = '';
+      let isPlaceholder = false;
+      try {
+        const hashStr = String(window.location.hash || '').replace(/^#/, '');
+        const hashParams = new URLSearchParams(hashStr);
+        const searchParams = new URLSearchParams(window.location.search || '');
+        const raw = (hashParams.get('key') || searchParams.get('key') || '').trim();
+        if (raw) {
+          if (raw.startsWith('gsk_')) {
+            urlKey = raw;
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          } else {
+            isPlaceholder = true;
           }
         }
+      } catch (_) {}
+      return { urlKey, isPlaceholder };
+    }
+
+    const { urlKey: extractedUrlKey, isPlaceholder: urlHasPlaceholder } = extractKeyFromUrl();
+
+    try {
+      let savedKey = (localStorage.getItem(STORAGE_KEY_NAME) || '').trim();
+      if (extractedUrlKey) {
+        savedKey = extractedUrlKey;
+        localStorage.setItem(STORAGE_KEY_NAME, extractedUrlKey);
       }
-      if (savedKey) {
-        state.groqApiKey = savedKey;
-      }
+      state.groqApiKey = savedKey || inlineKey;
 
       const rawSavedModel = sanitizeModelName(localStorage.getItem(STORAGE_MODEL_NAME));
       if (rawSavedModel && rawSavedModel !== 'llama-3.3-70b-versatile') {
@@ -577,8 +615,9 @@
         state.groqModel = '';
         localStorage.removeItem(STORAGE_MODEL_NAME);
       }
-      LEGACY_MODEL_NAMES.forEach((mk) => localStorage.removeItem(mk));
-    } catch (_) {}
+    } catch (_) {
+      state.groqApiKey = extractedUrlKey || inlineKey;
+    }
 
     const dom = {
       setupSection: document.getElementById('setup-section'),
@@ -662,6 +701,9 @@
       btnOpenSettings: document.getElementById('btn-open-settings'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
       inputApiKey: document.getElementById('input-api-key'),
+      btnToggleKeyVis: document.getElementById('btn-toggle-key-vis'),
+      btnTestKey: document.getElementById('btn-test-key'),
+      keyCheckStatus: document.getElementById('key-check-status'),
       inputModel: document.getElementById('input-model'),
       btnRefreshModels: document.getElementById('btn-refresh-models'),
       groqModelsDatalist: document.getElementById('groq-models-datalist'),
@@ -687,8 +729,18 @@
       dom.webcamBtnText.textContent = 'Mở camera trực tiếp';
     }
 
-    function showError(msg) {
-      dom.setupErrorText.textContent = msg;
+    function showError(msg, showKeyHelp = false) {
+      dom.setupErrorText.innerHTML = '';
+      const p = document.createElement('p');
+      p.textContent = msg;
+      dom.setupErrorText.appendChild(p);
+
+      if (showKeyHelp) {
+        const sub = document.createElement('p');
+        sub.className = 'text-xs text-red-600/90';
+        sub.innerHTML = 'Bạn có thể tạo mã Groq miễn phí tại <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="underline font-bold">console.groq.com/keys</a> rồi bấm nút <strong>API Key</strong> ở góc trên để dán vào.';
+        dom.setupErrorText.appendChild(sub);
+      }
       dom.setupError.classList.remove('hidden');
     }
 
@@ -736,18 +788,57 @@
       return visionKeywords.some((kw) => low.includes(kw));
     }
 
+    async function parseGroqHttpError(res) {
+      let detail = '';
+      let code = '';
+      try {
+        const j = await res.json();
+        detail = j?.error?.message || '';
+        code = j?.error?.code || '';
+      } catch (_) {}
+      return { status: res.status, detail, code };
+    }
+
     async function fetchAvailableGroqModels(apiKey) {
       const key = String(apiKey || '').trim();
-      if (!key) throw new Error('Chưa nhập API Key Groq.');
-      const res = await fetch(GROQ_MODELS_ENDPOINT, {
-        headers: { 'Authorization': `Bearer ${key}` },
-      });
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          throw new Error('API Key Groq không hợp lệ hoặc đã bị thu hồi. Vui lòng kiểm tra lại mã gsk_...');
-        }
-        throw new Error(`Không lấy được danh sách model từ Groq (${res.status}).`);
+      if (!key) {
+        const e = new Error('Chưa nhập API Key Groq.');
+        e.isKeyError = true;
+        throw e;
       }
+      if (!key.startsWith('gsk_')) {
+        const e = new Error('Mã API Key Groq phải bắt đầu bằng "gsk_".');
+        e.isKeyError = true;
+        throw e;
+      }
+
+      let res;
+      try {
+        res = await fetch(GROQ_MODELS_ENDPOINT, {
+          headers: { 'Authorization': `Bearer ${key}` },
+        });
+      } catch (_) {
+        throw new Error('Không kết nối được tới máy chủ Groq (lỗi mạng hoặc trình duyệt chặn kết nối).');
+      }
+
+      if (!res.ok) {
+        const { status, detail, code } = await parseGroqHttpError(res);
+        if (status === 401 || code === 'invalid_api_key') {
+          const e = new Error(`API Key Groq bị từ chối (401${detail ? ': ' + detail : ''}). Mã này không tồn tại hoặc đã bị thu hồi.`);
+          e.isKeyError = true;
+          throw e;
+        }
+        if (status === 403) {
+          const e = new Error(`Groq từ chối quyền truy cập (403${detail ? ': ' + detail : ''}). Tài khoản hoặc khu vực mạng có thể đang bị hạn chế.`);
+          e.isKeyError = true;
+          throw e;
+        }
+        if (status === 429) {
+          throw new Error(`Groq đang giới hạn lượt truy cập (429${detail ? ': ' + detail : ''}). Vui lòng đợi 15-30 giây rồi thử lại.`);
+        }
+        throw new Error(`Lỗi từ Groq (${status}${detail ? ': ' + detail : ''}).`);
+      }
+
       const json = await res.json();
       const rawList = Array.isArray(json?.data) ? json.data : [];
       return rawList
@@ -756,13 +847,23 @@
         .filter(Boolean);
     }
 
-    async function populateModelDatalist(apiKey) {
+    async function populateModelDatalist(apiKey, showKeyResult = false) {
       const key = String(apiKey || '').trim();
       if (!key) {
         dom.modelListStatus.textContent = 'Nhập mã gsk_... rồi bấm "Tải danh sách model" để xem các model đang mở.';
+        if (showKeyResult) {
+          dom.keyCheckStatus.className = 'text-xs font-medium text-red-600';
+          dom.keyCheckStatus.textContent = 'Vui lòng nhập mã gsk_... trước khi kiểm tra.';
+          dom.keyCheckStatus.classList.remove('hidden');
+        }
         return;
       }
       dom.modelListStatus.textContent = 'Đang kiểm tra danh sách model trên Groq...';
+      if (showKeyResult) {
+        dom.keyCheckStatus.className = 'text-xs font-medium text-slate-500';
+        dom.keyCheckStatus.textContent = 'Đang kiểm tra kết nối tới Groq...';
+        dom.keyCheckStatus.classList.remove('hidden');
+      }
       try {
         const models = await fetchAvailableGroqModels(key);
         dom.groqModelsDatalist.innerHTML = '';
@@ -774,8 +875,18 @@
         dom.modelListStatus.textContent = models.length > 0
           ? `Tìm thấy ${models.length} model khả dụng (vd: ${models.slice(0, 3).join(', ')}).`
           : 'Không tìm thấy model chat nào trên key này.';
+        if (showKeyResult) {
+          dom.keyCheckStatus.className = 'text-xs font-semibold text-emerald-600';
+          dom.keyCheckStatus.textContent = `Key hoạt động tốt! Đã tìm thấy ${models.length} model Groq.`;
+          dom.keyCheckStatus.classList.remove('hidden');
+        }
       } catch (err) {
         dom.modelListStatus.textContent = err.message;
+        if (showKeyResult) {
+          dom.keyCheckStatus.className = 'text-xs font-semibold text-red-600';
+          dom.keyCheckStatus.textContent = err.message;
+          dom.keyCheckStatus.classList.remove('hidden');
+        }
       }
     }
 
@@ -784,17 +895,34 @@
     }
     updateApiKeyIndicator();
 
+    if (urlHasPlaceholder) {
+      showError('Bạn đang dùng link mẫu "#key=MA_KEY_MOI_CUA_BAN". Hãy thay bằng mã "gsk_..." thật hoặc bấm nút "API Key" ở góc trên bên phải để dán trực tiếp.', true);
+    }
+
     dom.btnOpenSettings.addEventListener('click', () => {
       dom.inputApiKey.value = state.groqApiKey;
+      dom.inputApiKey.type = 'password';
+      dom.btnToggleKeyVis.textContent = 'Hiện';
+      dom.keyCheckStatus.classList.add('hidden');
       dom.inputModel.value = sanitizeModelName(state.groqModel);
       dom.settingsModal.classList.remove('hidden');
       if (state.groqApiKey) {
-        populateModelDatalist(state.groqApiKey);
+        populateModelDatalist(state.groqApiKey, false);
       }
     });
 
+    dom.btnToggleKeyVis.addEventListener('click', () => {
+      const isHidden = dom.inputApiKey.type === 'password';
+      dom.inputApiKey.type = isHidden ? 'text' : 'password';
+      dom.btnToggleKeyVis.textContent = isHidden ? 'Ẩn' : 'Hiện';
+    });
+
+    dom.btnTestKey.addEventListener('click', () => {
+      populateModelDatalist(dom.inputApiKey.value.trim(), true);
+    });
+
     dom.btnRefreshModels.addEventListener('click', () => {
-      populateModelDatalist(dom.inputApiKey.value.trim() || state.groqApiKey);
+      populateModelDatalist(dom.inputApiKey.value.trim() || state.groqApiKey, false);
     });
 
     dom.btnCloseSettings.addEventListener('click', () => {
@@ -816,7 +944,6 @@
         } else {
           localStorage.removeItem(STORAGE_MODEL_NAME);
         }
-        LEGACY_MODEL_NAMES.forEach((mk) => localStorage.removeItem(mk));
       } catch (_) {}
       updateApiKeyIndicator();
       dom.settingsModal.classList.add('hidden');
@@ -826,12 +953,12 @@
     dom.btnClearApiKey.addEventListener('click', () => {
       state.groqApiKey = '';
       state.groqModel = '';
-      dom.inputApiKey.value = state.groqApiKey;
+      dom.inputApiKey.value = '';
       dom.inputModel.value = '';
+      dom.keyCheckStatus.classList.add('hidden');
       try {
         localStorage.removeItem(STORAGE_KEY_NAME);
         localStorage.removeItem(STORAGE_MODEL_NAME);
-        LEGACY_KEY_NAMES.forEach((k) => localStorage.removeItem(k));
       } catch (_) {}
       updateApiKeyIndicator();
       dom.settingsModal.classList.add('hidden');
@@ -1083,6 +1210,7 @@
         .trim()
         .replace(/^```(?:json)?\s*/i, '')
         .replace(/\s*```$/i, '')
+        .replace(/,\s*([\]}])/g, '$1')
         .trim();
       let parsed;
       try {
@@ -1090,7 +1218,7 @@
       } catch (_) {
         const match = txt.match(/\[[\s\S]*\]/);
         if (!match) throw new Error('Không đọc được định dạng câu hỏi JSON từ AI.');
-        parsed = JSON.parse(match[0]);
+        parsed = JSON.parse(match[0].replace(/,\s*([\]}])/g, '$1'));
       }
       const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : null;
       if (!arr || !arr.length) throw new Error('Không tạo được câu hỏi nào.');
@@ -1121,28 +1249,35 @@
     }
 
     async function callGroq(apiKey, model, content, systemPrompt) {
-      const res = await fetch(GROQ_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.3,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: normalizeMessageForGroq(content) },
-          ],
-        }),
-      });
+      let res;
+      try {
+        res = await fetch(GROQ_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.3,
+            max_tokens: 4096,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: normalizeMessageForGroq(content) },
+            ],
+          }),
+        });
+      } catch (_) {
+        throw new Error('Không kết nối được tới máy chủ Groq (lỗi mạng hoặc trình duyệt chặn).');
+      }
+
       if (!res.ok) {
-        let errText = `Lỗi Groq (${res.status})`;
-        try {
-          const j = await res.json();
-          if (j?.error?.message) errText = j.error.message;
-        } catch (_) {}
-        throw new Error(errText);
+        const { status, detail, code } = await parseGroqHttpError(res);
+        const err = new Error(detail ? `Lỗi Groq (${status}): ${detail}` : `Lỗi Groq (${status})`);
+        if (status === 401 || code === 'invalid_api_key') {
+          err.isKeyError = true;
+        }
+        throw err;
       }
       const data = await res.json();
       const c = data?.choices?.[0]?.message?.content;
@@ -1153,7 +1288,9 @@
     async function generateQuiz(contentBlocks, hasImage) {
       const apiKey = state.groqApiKey.trim();
       if (!apiKey) {
-        throw new Error('Hãy bấm nút "API Key" ở góc trên bên phải và dán mã gsk_... của Groq.');
+        const e = new Error('Hãy bấm nút "API Key" ở góc trên bên phải và dán mã gsk_... của Groq.');
+        e.isKeyError = true;
+        throw e;
       }
 
       const systemPrompt = `Bạn là giáo viên soạn câu hỏi trắc nghiệm tiếng Việt.
@@ -1162,14 +1299,7 @@ Chỉ trả về DUY NHẤT một mảng JSON hợp lệ, mỗi phần tử gồ
 Không ghi A., B., C., D. ở đầu đáp án. correctIndex là số nguyên 0..3. Không viết giải thích ngoài mảng JSON.`;
 
       const configured = sanitizeModelName(state.groqModel);
-      let liveModels = [];
-      try {
-        liveModels = await fetchAvailableGroqModels(apiKey);
-      } catch (err) {
-        if (String(err?.message || '').toLowerCase().includes('không hợp lệ')) {
-          throw err;
-        }
-      }
+      const liveModels = await fetchAvailableGroqModels(apiKey);
 
       const candidates = [];
       const addCandidate = (m) => {
@@ -1205,10 +1335,7 @@ Không ghi A., B., C., D. ở đầu đáp án. correctIndex là số nguyên 0.
           return quiz;
         } catch (err) {
           lastErr = err;
-          const m = String(err?.message || '').toLowerCase();
-          if (m.includes('invalid api key') || m.includes('unauthorized') || m.includes('authentication')) {
-            throw new Error('API Key Groq không hợp lệ. Vui lòng kiểm tra lại mã gsk_...');
-          }
+          if (err?.isKeyError) throw err;
         }
       }
       throw lastErr || new Error('Không tạo được bài tập lúc này. Hãy thử lại sau ít phút.');
@@ -1217,7 +1344,7 @@ Không ghi A., B., C., D. ở đầu đáp án. correctIndex là số nguyên 0.
     dom.btnGenerate.addEventListener('click', async () => {
       hideError();
       if (!state.groqApiKey) {
-        showError('Bạn chưa nhập Groq API Key. Hãy bấm nút "API Key" ở góc trên bên phải.');
+        showError('Bạn chưa nhập Groq API Key.', true);
         return;
       }
 
@@ -1289,7 +1416,7 @@ Không ghi A., B., C., D. ở đầu đáp án. correctIndex là số nguyên 0.
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         switchSection('setup');
-        showError(err.message || 'Đã xảy ra lỗi.');
+        showError(err.message || 'Đã xảy ra lỗi.', Boolean(err?.isKeyError));
       }
     });
 
